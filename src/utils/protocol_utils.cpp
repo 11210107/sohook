@@ -9,6 +9,8 @@
 #include <sstream>
 #include <iomanip>
 #include "utils/logger.h"
+#include "offset.h"
+#include "utils/address_utils.h"
 #include "wework_conversation.pb.h"
 #include "wework_image_message.pb.h"
 #include "wework_text_message.pb.h"
@@ -86,6 +88,35 @@ std::vector<uint8_t> generate_text_message_proto(const std::string& text_content
     std::string out;
     (void)msg.SerializeToString(&out);
     return std::vector<uint8_t>(out.begin(), out.end());
+}
+
+std::vector<uint8_t> serialize_native_pb(const void *native_pb_obj) {
+    if (!native_pb_obj) {
+        LOGE("serialize_native_pb: pb obj null");
+        return {};
+    }
+    auto serialize_as_string = reinterpret_cast<std::string (*)(const void *)>(
+        get_absolute_address("libwework_framework.so", OFFSET_PB_SERIALIZE));
+    if (!serialize_as_string) {
+        LOGE("serialize_native_pb: func ptr missing");
+        return {};
+    }
+    std::string pb_bytes = serialize_as_string(native_pb_obj);
+    return std::vector<uint8_t>(pb_bytes.begin(), pb_bytes.end());
+}
+
+std::vector<uint8_t> serialize_message_pb(const void *msg_handle) {
+    if (!msg_handle) {
+        LOGE("serialize_message_pb: msg handle null");
+        return {};
+    }
+    const void *impl = *reinterpret_cast<const void *const *>(
+        static_cast<const uint8_t *>(msg_handle) + OFFSET_HANDLE_IMPL);
+    if (!impl) {
+        LOGE("serialize_message_pb: impl null");
+        return {};
+    }
+    return serialize_native_pb(impl);
 }
 
 /**

@@ -42,6 +42,7 @@
 // 配置目录与 emoji.req / pb.hex 同一处（可被宿主单测覆写；Android 构建走默认值）
 #ifndef LINK_CONFIG_DIR
 #define LINK_CONFIG_DIR "/storage/emulated/0/Android/data/com.tencent.wework/cache"
+#define LINK_CONFIG_DATA_DIR "/data/data/com.tencent.wework/cache"
 #endif
 
 namespace {
@@ -161,6 +162,7 @@ bool send_link_to_contacts(const std::string &url,
 bool try_send_link_from_files(std::function<void(int64_t, int64_t, uint64_t)> onProgress,
                               std::function<void(int, uint64_t)> onResult) {
     if (::access(kLinkReqPath, R_OK) != 0) {
+        LOGE("[link_send] link.req 不存在，本轮不发送");
         return false;  // link.req 不存在 = 模式未启用，调用方走原逻辑
     }
 

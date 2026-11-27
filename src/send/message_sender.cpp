@@ -10,6 +10,7 @@
 #include "native/msg_ptr.h"
 #include "native/conv_service.h"
 #include "offset.h"
+#include "utils/protocol_utils.h"
 #include "utils/vtable_helper.h"
 
 
@@ -76,6 +77,8 @@ static int64_t my_custom_result_invoker(uintptr_t *closure_ptr, uintptr_t /*cb_h
     void *msg_handle = reinterpret_cast<void *>(closure_ptr[8]);
     void *conv_handle = reinterpret_cast<void *>(closure_ptr[9]);
     extractConvId(conv_handle);
+    // 💡 调试用：打印消息二进制内容
+    // dump_protobuf_hex(serialize_message_pb(msg_handle));
 
     // 1. 结果码由底层按值塞入 x4 寄存器，取出后驱动业务层回调
     const int real_code = static_cast<int>(code);

@@ -27,7 +27,7 @@
 #define OFFSET_CREATE_MSG_PTR               (0x151D7F4) // 创建消息指针
 #define OFFSET_FIND_CONV_BY_CACHE           (0x50CE9D0) // 根据会话key查找会话
 #define OFFSET_GET_PROFILE_MS               (0x23D6F28) // 获取 ProfileManagerService 在ProfileManager_nativeGetCurrentProfile
-
+#define OFFSET_PB_SERIALIZE                 (0x6DFC0D8) // MessageLite::SerializeAsString：native pb 对象→字节流（this走X0，返回 std::string 经 X8/sret 带回）nativeGetPath
 
 
 // ===== native 句柄对象内存布局（Message/Conversation 同构；版本升级时只需核对此处）=====
