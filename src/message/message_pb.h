@@ -34,6 +34,18 @@ std::vector<uint8_t> generate_image_reuse_pb(
     const std::string &md5
 );
 
+// 语音复用模型（与 generate_image_reuse_pb v4 同构，仅类型常量不同）：
+// content_type=16（CDN 语音类型）—— wire 型 9 只在带路径首发时被归一化成 16，
+// 复用模型必须直接携带 16 才能进 state 15 "renew cdn file" 零文件字节续期。
+std::vector<uint8_t> generate_voice_reuse_pb(
+    const std::string &file_name,   // Tag 2: 文件名（xxx.silk）
+    uint64_t file_size,             // Tag 4: silk 文件字节数（DB content 原值）
+    uint32_t voice_time,            // Tag 7: 语音时长（秒，DB content 原值）
+    const std::string &file_id,     // Tag 1: CDN fileid（复用判定键）
+    const std::string &aes_key,     // Tag 8
+    const std::string &md5          // Tag 10
+);
+
 std::vector<uint8_t> generate_wwmessage_pb(
     int32_t content_type,
     const std::vector<uint8_t> &content

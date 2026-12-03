@@ -226,6 +226,51 @@ std::vector<uint8_t> generate_image_reuse_pb(
     return std::vector<uint8_t>(final_bytes.begin(), final_bytes.end());
 }
 
+/**
+ * 语音复用模型：CDN fileid 免上传直发（与 generate_image_reuse_pb v4 同构，
+ * 仅类型常量与字段集不同）
+ *  - file_id/aes_key/md5 取落库 content（tag1/8/10）或 OnUploadFinish 捕获的
+ *    三元组，逐字照抄（renew 不改写 aeskey/md5；响应 fileid 由服务端按消息
+ *    重签、sub_51166B0 逐条写回，调用方无需跟踪）；
+ *  - url(tag3) 刻意留空：路径为空才可达 LABEL_241→LABEL_243 的免上传分支；
+ *  - 关键：content_type=16（CDN 语音类型）。语音 wire 型 9 只在带本地路径的
+ *    首发 case 13 被 sub_5104AE8 归一化成 16（映射族 {9,16,21,50}）；复用模型
+ *    无路径、sub_51136DC 早退不归一化，9 过不了 sub_5104AB4 的 CDN 门槛
+ *    {13,14,15,16,17,23,29,78} → LABEL_482 拿旧票直发被拒（errcode 86，
+ *    与图片 wire-7 复用同机制）。上传完成后模型 type 被写回 16，原生语音
+ *    转发携带的正是 16 → state 15 "renew cdn file" 续期后投递；
+ *  - tag4=字节数、tag7=voice_time（秒）、tag2 文件名均照抄原消息 DB content
+ *    （无缩略图/宽高字段，语音无第二媒体部件）。
+ */
+std::vector<uint8_t> generate_voice_reuse_pb(
+    const std::string &file_name,
+    uint64_t file_size,
+    uint32_t voice_time,
+    const std::string &file_id,
+    const std::string &aes_key,
+    const std::string &md5
+) {
+    sohook::FileMessage file_msg;
+    file_msg.set_file_id(file_id);        // Tag 1: fileid（服务器文件票据，免上传判定键）
+    file_msg.set_file_name(file_name);    // Tag 2: 文件名（xxx.silk）
+    // Tag 3 (url/本地路径) 刻意留空 —— 留空即复用，填了会进上传子树
+    file_msg.set_size(file_size);         // Tag 4: silk 文件字节数
+    file_msg.set_voice_time(voice_time);  // Tag 7: 语音时长（秒）
+    file_msg.set_aes_key(aes_key);        // Tag 8: CDN AES key
+    file_msg.set_md5(md5);                // Tag 10: 内容 MD5
+
+    std::string file_msg_bytes;
+    file_msg.SerializeToString(&file_msg_bytes);
+
+    sohook::Message ww_message;
+    ww_message.set_content_type(16); // CDN 语音类型 → LABEL_243 → state 15 "renew cdn file" 续期
+    ww_message.set_content(file_msg_bytes);
+
+    std::string final_bytes;
+    ww_message.SerializeToString(&final_bytes);
+    return std::vector<uint8_t>(final_bytes.begin(), final_bytes.end());
+}
+
 std::vector<uint8_t> generate_wwmessage_pb(
     int32_t content_type,
     const std::vector<uint8_t> &content

@@ -22,6 +22,10 @@
 #include "types/emotion_send.h"
 #include "types/image_send.h"
 #include "types/raw_pb_send.h"
+#include "types/voice_send.h"
+#include "types/forward_send.h"
+#include "types/finder_send.h"
+#include "types/miniprogram_send.h"
 #include "types/db_message_send.h"
 #include "types/link_send.h"
 #include "types/video_send.h"
@@ -110,9 +114,31 @@ void my_nativeSend(JNIEnv *env, jobject thiz, jlong handle, jobject conv, jobjec
         //     "https://wework.qpic.cn/wwpic3az/245880_Wh3EWEkAS3-tgTO_1792668603/0",
         //     "“1999年那一幕，正在重演”",
         //     {7881299599906412ULL, 7881301969920617ULL}, "", on_progress, on_result);
-        // 发送语音类型消息
-
-        // 发送聊天记录类型消息
+        // 发送语音类型消息（文件驱动 content.bin + receivers.txt，一次性触发）
+        // content.bin 装的是 content PB（样例 configs/voice_content.bin），外层
+        // Message 由 generate_wwmessage_pb 现组；content_type 在此外传：
+        // 16 = CDN 语音类型（复用免上传），21/50 等同族类型改这里即可
+        bool result_voice = try_send_voice_from_files(16, on_progress, on_result);
+        LOGD("try_send_voice_from_files result:%d", result_voice);
+        // 发送聊天记录类型消息（文件驱动 forward_content.bin + receivers.txt，一次性触发）
+        // 同 voice：文件装 content PB（样例 configs/forward_content.bin），外层
+        // Message 由 generate_wwmessage_pb 现组；content_type 在此外传：
+        // 4 = 聊天记录/合并转发（实证 configs/forward_message.bin 外层 Tag7=4）
+        bool result_forward = try_send_forward_from_files(4, on_progress, on_result);
+        LOGD("try_send_forward_from_files result:%d", result_forward);
+        // 发送视频号类型消息（文件驱动 finder_content.bin + receivers.txt，一次性触发）
+        // 同上：文件装 content PB（样例 configs/finder_content.bin，字段配方
+        // 1/2/3/4/153，含 link_send 拼不出的 153 feed 子结构）；content_type 外传：
+        // 13 = HyperLinkMessage，视频号分享卡是它的一种实例（与上面 link.req 通道
+        // 同类型、不同触发文件，两者都在时一次触发各发一份）
+        bool result_finder = try_send_finder_from_files(13, on_progress, on_result);
+        LOGD("try_send_finder_from_files result:%d", result_finder);
+        // 发送小程序类型消息（文件驱动 miniprogram_content.bin + receivers.txt，一次性触发）
+        // 同上：文件装 content PB（样例 configs/miniprogram_content.bin，顶层唯一
+        // Tag107 卡片子消息：gh账号/appid/页面路径/封面/标题/票据）；content_type 外传：
+        // 78 = 小程序（实证 message/raw_pb.cpp 记载的 pb_miniprogram.hex 外层 Tag7=78）
+        bool result_mini = try_send_miniprogram_from_files(78, on_progress, on_result);
+        LOGD("try_send_miniprogram_from_files result:%d", result_mini);
 
         if (!try_send_raw_pb_from_files(on_progress, on_result)) {
             std::vector<uint64_t> id_list = {
