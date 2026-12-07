@@ -11,7 +11,8 @@ src/             so 本体源码，按流水线分层（分层规则见下文"sr
 proto/           *.proto 定义；proto/gen/ 是 protoc 产物（.pb.cc/.pb.h，入库并参与编译）
 configs/         adb push 到设备的样例：*.req 触发配置 + *.bin 原始 PB 字节流（非构建输入）
 docs/            设计笔记（vtable_call.md：手写虚表调用链走查）
-scripts/         push_so.sh（推 so + 重启企微）、shell.md（设备侧 *.req 推送与 .sent 清理备忘）
+scripts/         push_so.sh（推 so + 重启企微）、shell.md（设备侧 *.req 推送与 .sent 清理备忘）、
+                 strip_thirdparty_libs.sh（静态库剥调试信息，见下"thirdparty 静态库入库"）
 thirdparty/      预编译依赖：dobby/{arm64-v8a/libdobby.a, include/dobby.h}、
                  protobuf/arm64-v8a/{include, lib}（含 absl 静态库）
 ```
@@ -19,9 +20,49 @@ thirdparty/      预编译依赖：dobby/{arm64-v8a/libdobby.a, include/dobby.h}
 设备侧只有两个落点：`/data/local/tmp/libsohook.so`（注入体）与
 `/storage/emulated/0/Android/data/com.tencent.wework/cache/`（`*.req` / `pb.hex` / `pb.bin` /
 `receivers.txt`，触发受理后自动改名 `*.sent`，一次性）。`cmake-build-*/`、`build/` 是构建目录，
-已 gitignore。注意 `.gitignore` 里的 `*.a` 让**预编译库默认不入库**：目前仓库只有
-`libdobby.a`（早于该规则加入），`thirdparty/protobuf/**/lib/*.a`（含 absl 那批）只在本地——
-新克隆能编过但链不动，得先把 protobuf 静态库补齐。
+已 gitignore。
+
+### thirdparty 静态库入库
+
+`.gitignore` 的通用规则 `*.a` 曾让 protobuf/absl 静态库只存在于开发机——**新克隆能编过但链不动**。
+现已给 `thirdparty/**/*.a` 开例外（`.gitignore` 末尾的 `!` 规则），protobuf + absl 共 **81 个
+archive** 新入库（`libdobby.a` 234 KB 本就在库里，不参与 strip）。
+
+入库前必须剥调试信息：原始 **130 MB**，其中单个 `libprotobuf.a` 92 MB，超 GitHub 单文件
+100 MB 硬上限（push 直接拒绝）；这批库编译时带了 `-g`，而调试信息对本工程无用（我们调试的是
+企微的 `libwework_framework.so`，不是 protobuf 自身）。剥完 **11.4 MB**，无需 git-lfs：
+
+```text
+libprotobuf.a       92 MB -> 7.7 MB      absl 合计(78 个) 23.9 MB -> 2.6 MB
+libprotobuf-lite.a  14.1 MB -> 1.3 MB    libutf8_validity  28 KB -> 5 KB
+```
+
+```bash
+scripts/strip_thirdparty_libs.sh           # 原地 strip，幂等；--check 只报体积
+```
+
+工具是 NDK 自带 `llvm-strip -S`（脚本自动定位；注意 NDK r26+ 里 `llvm-strip` 是指向
+`llvm-objcopy` 的**软链接**，`find -type f` 筛不到）。`-S` 只删 `.debug_*`，archive 成员表与
+符号索引不动。
+
+**验证**——同源码、同 flag 的 A/B 全量构建，唯一变量是 `.a` 带不带调试信息：
+
+| 依赖库 | `libsohook.so` | protobuf/absl 已定义符号 | 未定义 |
+|---|---|---|---|
+| 未 strip 原件 | 50.8 MiB | 3086 | 0 |
+| strip 后（入库版本） | **18.6 MiB** | 3086（与上行逐名一致） | 0 |
+
+链接结果等价，另有意外收益：注入体里近三分之二的调试信息其实来自被链入的 protobuf/absl
+目标文件，剥掉后 `libsohook.so` 顺带瘦 32 MiB（自身源码的 `-g` 是另一件事，此处不动）。
+
+再做一次真·全新克隆验证：`git clone` 出的仓库工作树 0 脏文件、82 个 archive 齐全，
+configure → 全量构建 → 链接通过，`llvm-nm` 确认 `send_model_message`、`try_send_*_from_files`、
+`parse_req_config`、`generate_wwmessage_pb` 均在 `.so` 内，`my_loader` 同样产出。
+
+`CMakeLists.txt` 在 configure 期检查这几个 archive 是否存在，缺失即 `FATAL_ERROR`
+（把"链不动"从链接期的符号海提前到一句人话）。本机另存了一份未 strip 原件：
+`~/Library/Caches/sohook/protobuf-35.1-arm64-v8a-unstripped/`（130 MB，非构建输入，可丢；
+重编 protobuf 也能再生）。
 
 ### build
 

@@ -28,7 +28,11 @@ build/
 # ====================
 # 第三方库 (预编译二进制)
 # ====================
-#thirdparty/dobby/arm64-v8a/libdobby.a
+# 上面的 *.a 会让预编译静态库默认不入库，于是新克隆"能编过但链不动"：
+# protobuf/absl 那批 .a 只有本地有。这里给 thirdparty 开例外，把静态库纳入版本控制。
+# 入库前一律先剥掉调试信息（scripts/strip_thirdparty_libs.sh）——原始 130 MB，
+# 其中单个 libprotobuf.a 就 92 MB，超 GitHub 100 MB 硬上限；strip 后整批约 12 MB。
+!thirdparty/**/*.a
 
 # ====================
 # 测试/临时文件

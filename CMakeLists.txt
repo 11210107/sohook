@@ -36,6 +36,26 @@ set_target_properties(dobby PROPERTIES
 # 收集所有 abseil 静态库
 file(GLOB absl_libs "${CMAKE_SOURCE_DIR}/thirdparty/protobuf/arm64-v8a/lib/absl/*.a")
 
+# 预编译静态库缺失要在 configure 期就报错，别憋到链接期给一堆看不懂符号名
+# （历史上 *.a 被 gitignore 挡住不入库，新克隆正是死在这一步）
+foreach(_req
+        thirdparty/protobuf/arm64-v8a/lib/libprotobuf.a
+        thirdparty/protobuf/arm64-v8a/lib/libprotobuf-lite.a
+        thirdparty/protobuf/arm64-v8a/lib/libutf8_validity.a
+        thirdparty/dobby/arm64-v8a/libdobby.a)
+    if(NOT EXISTS "${CMAKE_SOURCE_DIR}/${_req}")
+        message(FATAL_ERROR
+                "缺少预编译静态库: ${_req}\n"
+                "入库的这批 .a 已剥掉调试信息（130 MB -> 12 MB）；若本地文件丢失，"
+                "重新补齐后运行 scripts/strip_thirdparty_libs.sh 再构建。")
+    endif()
+endforeach()
+if(NOT absl_libs)
+    message(FATAL_ERROR
+            "缺少 abseil 静态库目录: thirdparty/protobuf/arm64-v8a/lib/absl/*.a"
+            "（protobuf 全量库依赖 absl，缺失会链接失败）")
+endif()
+
 # 3. 生成 libsohook.so 插件库
 #
 # 源文件按目录自动收集：新增/移动文件不必再改本文件（CONFIGURE_DEPENDS 让
