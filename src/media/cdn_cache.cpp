@@ -134,8 +134,7 @@ int64_t my_cdn_upload_start(void *task) {
 //    void     sub_5106E10(__int64 a1)   // 状态机分发器 ★ void 返回，替身也必须是 void
 //    __int64  sub_5104AB4(int a1)       // CheckCdnType：{13,14,15,16,17,23,29,78}→1
 // ============================================================================
-#define OFFSET_CHAT_TASK_DISPATCH (0x5106E10)  // sub_5106E10（局部定义，免改 offset.h）
-#define OFFSET_CHECK_CDN_TYPE     (0x5104AB4)  // sub_5104AB4
+//  （OFFSET_CHAT_TASK_DISPATCH / OFFSET_CHECK_CDN_TYPE 定义在 offset.h §CDN 上传结果捕获）
 
 typedef void (*ChatTaskDispatch)(void *);
 ChatTaskDispatch orig_chat_task_dispatch = nullptr;

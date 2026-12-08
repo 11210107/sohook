@@ -59,8 +59,25 @@
 // CdnUploadTask 虚表 0xA631080：slot2=Start、slot8=OnUploadFinish
 // 图片(msgtype=7)走 DoUploadBinWithFtn(0x51130B4) 通道，完成回调不经 sub_5114DC0，
 // 必须在两通道共同汇聚点 OnUploadFinish 捕获（a4=fileid票据/a5=aeskey/a6=md5，this+88=本地路径）
-#define OFFSET_CDN_UPLOAD_START             (0x2B87DEC) // CdnUploadTask::Start（"CDNLOG Upload Start!"，计数验证用）
-#define OFFSET_CDN_ON_UPLOAD_FINISH         (0x2B88B70) // CdnUploadTask::OnUploadFinish（所有上传完成唯一汇聚点）
+#define OFFSET_CDN_UPLOAD_START             (0x2B87DEC) // CdnUploadTask::Start（"CDNLOG Upload Start!"，计数验证用）适配关键"CDNLOG Upload Start! task id: "
+#define OFFSET_CDN_ON_UPLOAD_FINISH         (0x2B88B70) // CdnUploadTask::OnUploadFinish（所有上传完成唯一汇聚点）适配关键"CDNLOG Upload Finish! task id: "
+#define OFFSET_CHAT_TASK_DISPATCH (0x5106E10)  // sub_5106E10 ChatTask状态机 适配关键"ChatTask DoPrepareUpload state_: "
+#define OFFSET_CHECK_CDN_TYPE     (0x5104AB4)  // sub_5104AB4 CheckCdnType 适配关键 ChatTask case 13 sub_5104AB4(msgtype): {13,14,15,16,17,23,29,78} → CDN 通道
+
+// ===== CDN 上传 + 换 URL 通道（ServiceManager → FileService / CollectionBackend）=====
+// 原为 cdn_url_exchange.cpp 匿名 namespace 内的局部定义（当时为"免改 offset.h"），
+// 现归本文件单点——虚表槽位与函数偏移都是版本相关量，升级时只动这里。
+// 虚表槽位（对象 vtable 内的方法位移，非 so 内地址）
+#define OFFSET_SVC_MGR_GET_FILE_SERVICE    (48)        // ServiceManager 虚表：GetFileService（0x11EA680 L38-39）nativeCdnUploadFileOnPathSceneAndSubScene
+#define OFFSET_FILE_SVC_CDN_UPLOAD_ON_PATH (192)       // FileService 虚表：CdnUploadFileOnPath(请求*, &result_ref, &progress_ref)
+#define OFFSET_SVC_MGR_GET_COLLECTION_SVC  (376)       // ServiceManager 虚表：GetCollectionProtocol 服务（0x10B6838 L40-41）nativeGetGifUrlByFileId
+#define OFFSET_COLLECTION_GET_BACKEND      (112)       // Collection 服务虚表：GetCollectionBackend collectionService
+#define OFFSET_BACKEND_GET_GIF_URL         (440)       // CollectionBackend 虚表：GetGifUrlByFileId(fileId&,aeskey&,md5&,ClosureRef&) GetGifUrlByFileId
+// 函数偏移（libwework_framework.so 内地址）
+#define OFFSET_CDN_UPLOAD_REQ_CTOR         (0x15CF4C8) // 上传请求 pbc ctor（64B 布局见 media/cdn_url_exchange.cpp 文件头）适配关键 pb.CdnUploadParam
+#define OFFSET_CDN_UPLOAD_REQ_DTOR         (0x15CF6A0) // 上传请求 pbc dtor（内部处理哨兵值，勿手撕）适配关键 虚表 `vtable for'pb::CdnUploadParam 第一个方法
+#define OFFSET_CLOSURE_CTOR                (0x6D35F44) // 闭包 ctor(closure, invoke, destroy)：+0=1/+8/+16/+24=noop 适配关键 创建闭包
+#define OFFSET_CLOSURE_REF_RELEASE         (0x6D36044) // ClosureRef 释放（null 安全；计数归零→调 closure+16）适配关键 sub_6D36044
 
 // 取句柄 OFFSET_HANDLE_REF_COUNT 处的 32 位引用计数器
 inline uint32_t *handle_ref_count(void *handle) {

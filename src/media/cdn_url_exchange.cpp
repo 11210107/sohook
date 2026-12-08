@@ -71,16 +71,8 @@
 
 namespace {
 
-// ===== offset.h 追加项（本文件局部定义，与 cdn_cache.cpp v4.1 观测 hook 同风格，免改 offset.h）=====
-#define OFFSET_SVC_MGR_GET_FILE_SERVICE    (48)        // ServiceManager 虚表：GetFileService（0x11EA680 L38-39）nativeCdnUploadFileOnPathSceneAndSubScene
-#define OFFSET_FILE_SVC_CDN_UPLOAD_ON_PATH (192)       // FileService 虚表：CdnUploadFileOnPath(请求*, &result_ref, &progress_ref)
-#define OFFSET_SVC_MGR_GET_COLLECTION_SVC  (376)       // ServiceManager 虚表：GetCollectionProtocol 服务（0x10B6838 L40-41）
-#define OFFSET_COLLECTION_GET_BACKEND      (112)       // Collection 服务虚表：GetCollectionBackend
-#define OFFSET_BACKEND_GET_GIF_URL         (440)       // CollectionBackend 虚表：GetGifUrlByFileId(fileId&,aeskey&,md5&,ClosureRef&)
-#define OFFSET_CDN_UPLOAD_REQ_CTOR         (0x15CF4C8) // 上传请求 pbc ctor（64B 布局见文件头）
-#define OFFSET_CDN_UPLOAD_REQ_DTOR         (0x15CF6A0) // 上传请求 pbc dtor（内部处理哨兵值，勿手撕）
-#define OFFSET_CLOSURE_CTOR                (0x6D35F44) // 闭包 ctor(closure, invoke, destroy)：+0=1/+8/+16/+24=noop
-#define OFFSET_CLOSURE_REF_RELEASE         (0x6D36044) // ClosureRef 释放（null 安全；计数归零→调 closure+16）
+// 本模块用到的虚表槽位与函数偏移一律在 offset.h（§CDN 上传 + 换 URL 通道）；
+// 文件头注释里的 sub_xxx 是 IDA 侧出处，改动前先回那里核对。
 
 constexpr const char *kReqPath    = GIF_URL_CONFIG_DIR "/url.req";
 constexpr const char *kSentPath   = GIF_URL_CONFIG_DIR "/url.req.sent";
